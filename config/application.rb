@@ -39,6 +39,7 @@ module Monolithium
     # Don't generate system test files.
     config.action_cable.disable_request_forgery_protection = true
     config.active_record.schema_format = :sql
+    config.active_storage.variant_processor = :disabled
     config.generators.system_tests = nil
     config.mission_control.jobs.http_basic_auth_enabled = false
     config.skylight.probes << "active_job"
