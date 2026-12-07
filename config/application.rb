@@ -42,6 +42,5 @@ module Monolithium
     config.active_storage.variant_processor = :disabled
     config.generators.system_tests = nil
     config.mission_control.jobs.http_basic_auth_enabled = false
-    config.skylight.probes << "active_job"
   end
 end
