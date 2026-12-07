@@ -6,6 +6,7 @@ require "rspec/rails"
 require "webmock/rspec"
 # Add additional requires below this line. Rails is not loaded until this point!
 
+require File.expand_path("support/chrome_reset", __dir__)
 require File.expand_path("support/shared", __dir__)
 require File.expand_path("support/turbo_streams", __dir__)
 
