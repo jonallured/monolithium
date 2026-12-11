@@ -1,7 +1,45 @@
 #!/bin/bash
+# Copies production's data into the local development database.
+#
+# This is what `heroku pg:pull` does, minus Heroku's own event triggers: they
+# call functions in a _heroku schema that only exists on Heroku, so restoring
+# them always fails and pg:pull exits nonzero. Any other restore error still
+# stops the script.
 
-set -ex
+set -euo pipefail
 
-dropdb monolithium_development --if-exists
-heroku pg:pull DATABASE monolithium_development --app monolithium
-bundle exec rake db:environment:set RAILS_ENV=development
+cd "$(dirname "$0")/.."
+
+# The database name comes from config/database.yml, so a slot tree's
+# MONOLITHIUM_DB_SUFFIX is honored.
+database=$(bin/rails runner 'puts ActiveRecord::Base.configurations.configs_for(env_name: "development").first.database')
+
+workdir=$(mktemp -d)
+trap 'rm -rf "$workdir"' EXIT
+
+url=$(heroku config:get DATABASE_URL --app monolithium)
+pattern='^postgres(ql)?://([^:]+):([^@]+)@([^:/]+):([0-9]+)/([^?]+)'
+if [[ ! $url =~ $pattern ]]; then
+  echo "DATABASE_URL isn't in the expected postgres://user:password@host:port/db form" >&2
+  exit 1
+fi
+
+# The password goes through the environment rather than the command line,
+# where anything listing processes would show it.
+echo "== Dumping production"
+PGPASSWORD=${BASH_REMATCH[3]} pg_dump --format=custom --no-acl --no-owner \
+  --host="${BASH_REMATCH[4]}" --port="${BASH_REMATCH[5]}" \
+  --username="${BASH_REMATCH[2]}" --dbname="${BASH_REMATCH[6]}" \
+  --file="$workdir/production.dump"
+
+pg_restore --list "$workdir/production.dump" |
+  grep -v " EVENT TRIGGER " >"$workdir/restore.list"
+
+echo "== Restoring into $database"
+dropdb --if-exists "$database"
+createdb "$database"
+pg_restore --no-acl --no-owner --dbname="$database" \
+  --use-list="$workdir/restore.list" \
+  "$workdir/production.dump"
+
+bin/rails db:environment:set RAILS_ENV=development
