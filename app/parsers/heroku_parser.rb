@@ -23,29 +23,54 @@ class HerokuParser < BaseParser
   end
 
   def self.parse(raw_hook)
-    parsed = JSON.parse(raw_hook.body)
+    new(raw_hook).parse
+  end
 
+  attr_reader :raw_hook
+
+  def initialize(raw_hook)
+    @raw_hook = raw_hook
+  end
+
+  def parse
     raw_hook.create_hook(
-      message: message_for(parsed),
+      message: message,
       webhook_sender: WebhookSender.heroku
     )
   end
 
-  def self.message_for(parsed)
-    data = parsed["data"]
-    app_name = data.dig("app", "name") || data["name"]
+  private
 
-    words = if maintenance_toggle?(parsed)
-      [app_name, "maintenance", data["maintenance"] ? "on" : "off"]
-    else
-      [app_name, parsed["action"], data["type"], data["command"], data["state"]]
-    end
-
+  def message
+    words = maintenance_toggle? ? maintenance_words : event_words
     words.compact_blank.join(" ")
   end
 
-  def self.maintenance_toggle?(parsed)
-    previous_data = parsed["previous_data"] || {}
-    parsed["resource"] == "app" && previous_data.key?("maintenance")
+  def maintenance_toggle?
+    payload["resource"] == "app" && previous_data.key?("maintenance")
+  end
+
+  def maintenance_words
+    [app_name, "maintenance", data["maintenance"] ? "on" : "off"]
+  end
+
+  def event_words
+    [app_name, payload["action"], data["type"], data["command"], data["state"]]
+  end
+
+  def app_name
+    data.dig("app", "name") || data["name"]
+  end
+
+  def payload
+    @payload ||= JSON.parse(raw_hook.body)
+  end
+
+  def data
+    payload["data"]
+  end
+
+  def previous_data
+    payload["previous_data"] || {}
   end
 end
