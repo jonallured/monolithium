@@ -45,7 +45,7 @@ class HerokuParser < BaseParser
 
   def message
     words = maintenance_toggle? ? maintenance_words : event_words
-    words.compact_blank.join(" ")
+    words.compact.join(" ")
   end
 
   def maintenance_toggle?
