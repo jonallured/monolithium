@@ -23,13 +23,15 @@ class HerokuParser < BaseParser
   end
 
   def self.parse(raw_hook)
-    new(raw_hook).parse
+    payload = JSON.parse(raw_hook.body)
+    new(raw_hook, payload).parse
   end
 
-  attr_reader :raw_hook
+  attr_reader :raw_hook, :payload
 
-  def initialize(raw_hook)
+  def initialize(raw_hook, payload)
     @raw_hook = raw_hook
+    @payload = payload
   end
 
   def parse
@@ -60,10 +62,6 @@ class HerokuParser < BaseParser
 
   def app_name
     data.dig("app", "name") || data["name"]
-  end
-
-  def payload
-    @payload ||= JSON.parse(raw_hook.body)
   end
 
   def data
