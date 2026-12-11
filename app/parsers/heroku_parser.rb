@@ -24,13 +24,15 @@ class HerokuParser < BaseParser
 
   def self.parse(raw_hook)
     parsed = JSON.parse(raw_hook.body)
+    data = parsed["data"]
+    app_name = data.dig("app", "name") || data["name"]
 
     message = [
-      parsed["data"]["app"]["name"],
+      app_name,
       parsed["action"],
-      parsed["data"]["type"],
-      parsed["data"]["command"],
-      parsed["data"]["state"]
+      data["type"],
+      data["command"],
+      data["state"]
     ].join(" ")
 
     raw_hook.create_hook(
