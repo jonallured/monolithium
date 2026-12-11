@@ -24,20 +24,28 @@ class HerokuParser < BaseParser
 
   def self.parse(raw_hook)
     parsed = JSON.parse(raw_hook.body)
+
+    raw_hook.create_hook(
+      message: message_for(parsed),
+      webhook_sender: WebhookSender.heroku
+    )
+  end
+
+  def self.message_for(parsed)
     data = parsed["data"]
     app_name = data.dig("app", "name") || data["name"]
 
-    message = [
-      app_name,
-      parsed["action"],
-      data["type"],
-      data["command"],
-      data["state"]
-    ].join(" ")
+    words = if maintenance_toggle?(parsed)
+      [app_name, "maintenance", data["maintenance"] ? "on" : "off"]
+    else
+      [app_name, parsed["action"], data["type"], data["command"], data["state"]]
+    end
 
-    raw_hook.create_hook(
-      message: message,
-      webhook_sender: WebhookSender.heroku
-    )
+    words.compact_blank.join(" ")
+  end
+
+  def self.maintenance_toggle?(parsed)
+    previous_data = parsed["previous_data"] || {}
+    parsed["resource"] == "app" && previous_data.key?("maintenance")
   end
 end
