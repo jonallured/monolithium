@@ -1,7 +1,14 @@
 #!/bin/bash
+# Usage: bin/data_sync [database] [--full]
 
 set -ex
 
-dropdb monolithium_development --if-exists
-heroku pg:pull DATABASE monolithium_development --app monolithium
-bundle exec rake db:environment:set RAILS_ENV=development
+database=${1:-monolithium_development}
+exclude=(--exclude-table-data apache_log_files)
+if [ "$2" = --full ]; then exclude=(); fi
+
+dropdb "$database" --if-exists
+# pg:pull always exits 1: Heroku's event triggers call functions in a _heroku
+# schema that only exists on Heroku, so pg_restore can't create them.
+heroku pg:pull DATABASE "$database" --app monolithium "${exclude[@]}" || true
+DATABASE_URL="postgres:///$database" bundle exec rake db:environment:set RAILS_ENV=development
